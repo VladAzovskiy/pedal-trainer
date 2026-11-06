@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Pedal Trainer</title>
+		<link rel="stylesheet" href="style.css" />
+		<script type="module" src="app.js"></script>
+	</head>
+	<body>
+		<header class="top">
+			<h1>Pedal Trainer</h1>
+			<span class="sub">Pedal check</span>
+		</header>
+
+		<main>
+			<section class="card" id="device-card">
+				<h2>Device</h2>
+				<p id="no-support" class="warn" hidden>
+					This browser has no Gamepad API. Use Chrome, Edge or Safari.
+				</p>
+				<p id="no-pads" class="hint">
+					No controller yet. Plug in the pedals and <strong>press a pedal</strong>: browsers hide
+					controllers until one is used.
+				</p>
+				<ul id="pad-list" class="pads"></ul>
+				<dl class="stats">
+					<div><dt>Device updates</dt><dd id="stat-hz">–</dd></div>
+					<div><dt>Mean interval</dt><dd id="stat-mean">–</dd></div>
+					<div><dt>Worst gap</dt><dd id="stat-max">–</dd></div>
+					<div><dt>Polling</dt><dd id="stat-poll">–</dd></div>
+				</dl>
+				<p class="hint small">
+					The browser only reports a new value when it changes, so move a pedal steadily to measure the
+					update rate.
+				</p>
+			</section>
+
+			<section class="card" id="pedals-card">
+				<h2>Pedals</h2>
+				<div id="pedal-rows" class="pedal-rows"></div>
+				<div id="calibration" class="calibration" hidden>
+					<p id="cal-step" class="cal-step"></p>
+					<div class="cal-progress"><div id="cal-bar"></div></div>
+					<div class="cal-actions">
+						<button id="cal-cancel" class="ghost">Cancel</button>
+					</div>
+				</div>
+			</section>
+
+			<section class="card">
+				<h2>Live trace</h2>
+				<canvas id="trace" class="trace"></canvas>
+				<div class="legend" id="legend"></div>
+			</section>
+
+			<section class="card">
+				<h2>Raw axes</h2>
+				<p class="hint small">Every axis of every controller, before calibration (−1 … 1).</p>
+				<div id="raw-axes" class="raw-axes"></div>
+			</section>
+		</main>
+	</body>
+</html>

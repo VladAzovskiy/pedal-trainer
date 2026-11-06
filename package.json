@@ -1,0 +1,15 @@
+{
+	"name": "pedal-trainer",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Brake and pedal drills for sim racing pedals (Thrustmaster T-LCM) in the browser",
+	"type": "module",
+	"engines": {
+		"node": ">=18"
+	},
+	"scripts": {
+		"start": "node server.js",
+		"test": "node --test"
+	},
+	"dependencies": {}
+}
