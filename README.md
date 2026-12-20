@@ -7,7 +7,7 @@ into a Mac (or PC) and train in the browser: no game, no driver, no build step.
 
 The app is a static site: everything runs in the browser, and settings, calibration and drill
 history are kept in the browser's local storage. It is published to GitHub Pages on every push
-to `main` (`.github/workflows/pages.yml`), at `https://vladazovskiy.github.io/pedal-trainer/`
+to `master` (`.github/workflows/pages.yml`), at `https://vladazovskiy.github.io/pedal-trainer/`
 once Pages is turned on (Settings → Pages → Source: GitHub Actions).
 
 Use Chrome or Edge (Safari works for the pedal check and drills, but has no WebHID or WebUSB).
