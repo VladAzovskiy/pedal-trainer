@@ -35,13 +35,45 @@ value when it changes, so move the pedal steadily while reading it.
 If the measured rate turns out to be too low for drills (the Gamepad API may cap it), the
 next option is reading the pedals over WebHID, which delivers raw USB reports.
 
-## Plan
+## Pedals through a Thrustmaster wheel base (macOS)
 
-1. Pedal check: live readout, sample rate, calibration ← *this step*
-2. Target pressure drill: random targets, scored on reaction time, overshoot and hold stability
-3. Trace drill: follow a real brake trace (built-in, or a braking zone imported from a
-   racingTools recording) scored on error over time
-4. Progress history: sessions stored locally and charted over time
+If the pedals are plugged into a Thrustmaster base (T300RS, T150, T500) instead of USB, the
+base first shows up as a generic "Thrustmaster FFB Wheel" (`044f:b65d`) that reports only
+steering and the d-pad. Thrustmaster's Windows driver switches it to its full mode with a
+vendor USB request that browsers cannot send, so `npm start` does it on macOS: it builds
+`tools/tmwheel.c` (needs Xcode command line tools) and checks every 2 s for a base in generic
+mode. In full mode a T300RS reports as "Thrustmaster T300RS Racing wheel" (`044f:b66e`) with
+16-bit steering and the three pedals as 10-bit axes (Y, Rz, Slider).
+
+`web/hid.html` is a WebHID diagnostics page: parsed descriptor, live raw reports and decoded
+fields. *Send dump* writes `diagnostics/hid-dump.json`.
+
+## Drills
+
+`drills.html` (the *Drills* link at the top). Each drill runs a set of reps and scores each one
+0–100; finished sets are saved in the browser for progress tracking.
+
+| Track | Drill | What it scores |
+| --- | --- | --- |
+| A | Hit | reaction, settle time into the band, overshoot (targets from 1%) |
+| A | Hold | settle, hold error, wobble, time in band |
+| B | Release | tracking error, tail error under 15%, how early you let go, time held in the tail |
+| C | Brake trace | time to peak, tracking, tail, early release, time over the lock line (no-ABS: crossing it fails the rep) |
+| D | Entry | brake and steering tracking, coasting (brake off while still turning in), steering timing against the brake, grip use on the friction circle |
+
+Feedback levels: 1 shows your pedal live; 2 hides it in the hard part (after you reach the band,
+or once the release target drops under 30%); 3 is blind and shows the trace only afterwards.
+The chart is linear (0–100%), with the current target as a big number above it.
+
+`drills.html?sim` drives the brake with the mouse (hold the button on the chart), for trying the
+drills without pedals.
+
+The entry drill asks for a one-time wheel calibration (straight, then a quarter turn right),
+stored in the browser. Left and right turns both count.
+
+Next: E exit and full corner, progress history and daily routine,
+F heel and toe, importing real traces. The full plan:
+https://claude.ai/artifact/UxPQ8UwVaNCw9ErjBYPogS
 
 ## Layout
 
@@ -49,6 +81,13 @@ next option is reading the pedals over WebHID, which delivers raw USB reports.
 server.js              static server for web/
 web/index.html         pedal check page
 web/app.js             page wiring: assignment, calibration flow, rendering
+web/drills.html        drills page
+web/drills.js          drill runner: menu, rep loop, results
+web/lib/drills.js      drill catalog: rep targets and scoring (tested)
+web/lib/scoring.js     pure scoring metrics (tested)
+web/lib/drillView.js   rep chart and pedal bar
+web/lib/history.js     finished sets in localStorage
+web/lib/steering.js    wheel calibration and steering angle
 web/lib/pedalInput.js  Gamepad API polling and update-rate measurement
 web/lib/calibration.js pure calibration math (tested)
 web/lib/settings.js    pedal settings in localStorage

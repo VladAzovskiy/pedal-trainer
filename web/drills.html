@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Pedal Trainer · Drills</title>
+		<link rel="stylesheet" href="style.css" />
+		<script type="module" src="drills.js"></script>
+	</head>
+	<body>
+		<header class="top">
+			<h1>Pedal Trainer</h1>
+			<nav class="nav">
+				<a href="index.html">Pedal check</a>
+				<a href="drills.html" aria-current="page">Drills</a>
+			</nav>
+		</header>
+
+		<p id="no-brake" class="banner warn" hidden>
+			No brake pedal assigned yet. Open the <a href="index.html">pedal check</a>, assign and calibrate the
+			brake, then come back. (Add <code>?sim</code> to this page's address to try the drills with the mouse.)
+		</p>
+		<p id="sim-note" class="banner" hidden>
+			Mouse mode: hold the mouse button on the chart and move up and down to press the brake.
+		</p>
+
+		<div id="wheel-cal" class="banner wheel-cal" hidden>
+			<p id="wheel-step"></p>
+			<div class="drill-actions">
+				<button id="wheel-cancel" class="ghost">Cancel</button>
+				<button id="wheel-next" class="primary">Next</button>
+			</div>
+		</div>
+
+		<section id="menu" class="drills-main">
+			<div id="drill-list" class="drill-list"></div>
+		</section>
+
+		<section id="run" class="drills-main" hidden>
+			<div class="run-head">
+				<div>
+					<h2 id="run-title"></h2>
+					<div id="run-sub" class="hint small"></div>
+				</div>
+				<div class="run-actions">
+					<span id="run-count" class="run-count"></span>
+					<button id="run-stop">Stop (Esc)</button>
+				</div>
+			</div>
+			<canvas id="drill-canvas" class="drill-canvas"></canvas>
+			<div class="run-row">
+				<canvas id="circle-canvas" class="circle-canvas" hidden></canvas>
+				<div id="run-metrics" class="metrics"></div>
+			</div>
+			<div id="run-howto"></div>
+		</section>
+
+		<section id="results" class="drills-main" hidden>
+			<div class="run-head">
+				<div>
+					<h2 id="res-title"></h2>
+					<div id="res-sub" class="hint small"></div>
+				</div>
+				<div class="run-actions">
+					<button id="res-again">Again</button>
+					<button id="res-back">All drills</button>
+				</div>
+			</div>
+			<div class="res-grid">
+				<div class="big-score"><span id="res-score"></span><small>average score</small></div>
+				<div id="res-metrics" class="metrics"></div>
+			</div>
+			<div class="run-row run-row-top">
+				<canvas id="res-circle" class="circle-canvas" hidden></canvas>
+				<canvas id="res-canvas" class="drill-canvas"></canvas>
+			</div>
+			<p class="hint small">Click a rep to see its trace.</p>
+			<div id="res-reps" class="rep-list"></div>
+		</section>
+	</body>
+</html>

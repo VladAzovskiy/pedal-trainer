@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>HID diagnostics</title>
+		<link rel="stylesheet" href="style.css" />
+		<style>
+			pre { font: 12px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+			.hex span.chg { background: #f5c542; color: #000; }
+			button { margin-right: 8px; }
+		</style>
+		<script type="module" src="hidDebug.js"></script>
+	</head>
+	<body>
+		<header class="top">
+			<h1>Pedal Trainer</h1>
+			<span class="sub">HID diagnostics (WebHID)</span>
+		</header>
+		<main>
+			<section class="card">
+				<h2>Device</h2>
+				<p class="hint">
+					Click <strong>Connect</strong> and pick the Thrustmaster wheel. Then press each pedal slowly, one
+					at a time. Bytes that change are highlighted. <strong>Send dump</strong> saves everything for
+					analysis.
+				</p>
+				<p id="no-hid" class="warn" hidden>This browser has no WebHID. Use Chrome.</p>
+				<button id="connect">Connect</button>
+				<button id="connect-any">Connect (any device)</button>
+				<button id="dump">Send dump</button>
+				<span id="status"></span>
+			</section>
+			<section class="card"><h2>Descriptor</h2><pre id="desc">–</pre></section>
+			<section class="card"><h2>Live input reports</h2><pre id="live" class="hex">–</pre></section>
+			<section class="card"><h2>Decoded fields</h2><pre id="fields">–</pre></section>
+		</main>
+	</body>
+</html>

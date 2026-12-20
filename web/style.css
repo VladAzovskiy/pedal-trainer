@@ -11,6 +11,11 @@
 	--brake: #ff4d5e;
 	--clutch: #5aa9ff;
 	--warn: #ffb443;
+	--target: #e6e9ee;
+	--band: rgba(76, 141, 255, 0.22);
+	--tail: rgba(255, 180, 67, 0.06);
+	--overlay: rgba(14, 17, 22, 0.55);
+	--steer: #3fd0e0;
 	font: 15px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -308,13 +313,284 @@ button.ghost {
 	background: var(--accent);
 }
 
+/* ---- navigation ---- */
+
+.nav {
+	display: flex;
+	gap: 16px;
+	margin-left: auto;
+}
+
+.nav a {
+	color: var(--muted);
+	text-decoration: none;
+}
+
+.nav a[aria-current='page'],
+.nav a:hover {
+	color: var(--text);
+}
+
+a {
+	color: var(--accent);
+}
+
+.banner {
+	margin: 16px 24px 0;
+	padding: 10px 14px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--card);
+}
+
+/* ---- drills ---- */
+
+.run-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	align-items: flex-start;
+}
+
+.run-row > .metrics,
+.run-row > .drill-canvas {
+	flex: 1;
+	min-width: 0;
+}
+
+.circle-canvas {
+	width: 220px;
+	height: 220px;
+	flex: none;
+	margin-top: 12px;
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+}
+
+.run-row-top .circle-canvas {
+	margin-top: 0;
+}
+
+.wheel-cal p {
+	margin: 0 0 10px;
+	font-size: 16px;
+}
+
+.drill-actions {
+	gap: 8px;
+}
+
+.howto {
+	font-size: 13px;
+	color: var(--muted);
+}
+
+.howto summary {
+	cursor: pointer;
+	color: var(--accent);
+}
+
+.howto ul {
+	margin: 8px 0;
+	padding-left: 18px;
+}
+
+.howto li {
+	margin-bottom: 4px;
+}
+
+.drills-main {
+	padding: 16px 24px 32px;
+	max-width: 1200px;
+}
+
+.drill-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+	gap: 16px;
+}
+
+.track-title {
+	grid-column: 1 / -1;
+	margin: 12px 0 0;
+	font-size: 15px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--muted);
+}
+
+.drill-card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.drill-card p {
+	margin: 0;
+}
+
+.drill-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 12px;
+}
+
+.drill-head h3 {
+	margin: 0;
+	font-size: 18px;
+}
+
+.opts {
+	display: grid;
+	gap: 6px;
+}
+
+.opt {
+	display: grid;
+	grid-template-columns: 96px 1fr;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+	color: var(--muted);
+}
+
+.opt select {
+	min-width: 0;
+}
+
+.drill-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: auto;
+}
+
+button.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: #fff;
+	padding: 6px 18px;
+}
+
+.run-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 16px;
+	margin-bottom: 12px;
+}
+
+.run-head h2 {
+	margin: 0;
+	font-size: 20px;
+}
+
+.run-actions {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+}
+
+.run-count {
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.drill-canvas {
+	width: 100%;
+	height: min(60vh, 520px);
+	display: block;
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	touch-action: none;
+}
+
+.metrics {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 8px;
+	margin: 12px 0;
+}
+
+.metric {
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	padding: 8px 10px;
+}
+
+.metric small {
+	display: block;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.metric span {
+	font-size: 18px;
+	font-variant-numeric: tabular-nums;
+}
+
+.res-grid {
+	display: grid;
+	grid-template-columns: 160px 1fr;
+	gap: 16px;
+	align-items: center;
+	margin-bottom: 12px;
+}
+
+.big-score {
+	text-align: center;
+}
+
+.big-score span {
+	display: block;
+	font-size: 56px;
+	font-weight: 700;
+	line-height: 1;
+}
+
+.big-score small {
+	color: var(--muted);
+}
+
+.rep-list {
+	display: grid;
+	gap: 4px;
+}
+
+.rep-row {
+	display: grid;
+	grid-template-columns: 32px 1fr 64px;
+	text-align: left;
+	gap: 8px;
+	padding: 6px 10px;
+}
+
+.rep-row strong {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.rep-row.active {
+	border-color: var(--accent);
+}
+
 @media (max-width: 560px) {
 	.top,
-	main {
+	main,
+	.drills-main {
 		padding-left: 16px;
 		padding-right: 16px;
 	}
 	.stats {
 		grid-template-columns: repeat(2, 1fr);
+	}
+	.res-grid {
+		grid-template-columns: 1fr;
+	}
+	.banner {
+		margin: 12px 16px 0;
 	}
 }
