@@ -1,5 +1,6 @@
-// Tiny static server for the web/ folder. No dependencies: `node server.js`.
-// ES modules do not load from file:// URLs, so the app needs to be served over http.
+// Local preview of the web/ folder. No dependencies: `node server.js`.
+// The app itself is static (it is deployed to GitHub Pages as-is); this server only exists because
+// ES modules do not load from file:// URLs, plus the macOS wheel-base helper below.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -20,16 +21,6 @@ const types = {
 
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
-	// Diagnostics: hid.html posts what the wheel base reports, for offline analysis.
-	if (req.method === 'POST' && url.pathname === '/api/hid-dump') {
-		const chunks = [];
-		for await (const chunk of req) chunks.push(chunk);
-		const dir = path.join(path.dirname(root), 'diagnostics');
-		await fs.mkdir(dir, { recursive: true });
-		await fs.writeFile(path.join(dir, 'hid-dump.json'), Buffer.concat(chunks));
-		res.writeHead(204).end();
-		return;
-	}
 	const relative = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
 	const file = path.resolve(root, relative);
 	if (file !== root && !file.startsWith(root + path.sep)) {
