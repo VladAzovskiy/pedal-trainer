@@ -4,8 +4,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Pedal Trainer</title>
+		<link rel="icon" href="data:," />
 		<link rel="stylesheet" href="style.css" />
 		<script type="module" src="app.js"></script>
+		<script type="module" src="wheelSwitch.js"></script>
 	</head>
 	<body>
 		<header class="top">
@@ -37,6 +39,16 @@
 					The browser only reports a new value when it changes, so move a pedal steadily to measure the
 					update rate.
 				</p>
+			</section>
+
+			<section class="card" id="wheel-card">
+				<h2>Wheel base</h2>
+				<p class="hint small">
+					Pedals plugged into a Thrustmaster base (T300RS, T150, T500)? The base starts in a generic mode
+					without the pedals. Switch it once after plugging it in.
+				</p>
+				<button id="wheel-switch">Switch base to full mode (experimental)</button>
+				<span id="wheel-status" class="hint small"></span>
 			</section>
 
 			<section class="card" id="pedals-card">

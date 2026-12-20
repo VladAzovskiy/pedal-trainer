@@ -3,17 +3,26 @@
 Brake drills for sim racing pedals, starting with the Thrustmaster T-LCM. Plug the pedals
 into a Mac (or PC) and train in the browser: no game, no driver, no build step.
 
-## Run it
+## Use it
 
-Requires Node.js 18+ and Chrome, Edge or Safari.
+The app is a static site: everything runs in the browser, and settings, calibration and drill
+history are kept in the browser's local storage. It is published to GitHub Pages on every push
+to `main` (`.github/workflows/pages.yml`), at `https://vladazovskiy.github.io/pedal-trainer/`
+once Pages is turned on (Settings → Pages → Source: GitHub Actions).
+
+Use Chrome or Edge (Safari works for the pedal check and drills, but has no WebHID or WebUSB).
+Storage is per site, so calibration done on `localhost` does not carry over to the Pages site.
+
+## Run it locally
 
 ```bash
-npm start        # http://localhost:8100/
+npm start        # http://localhost:8100/  (Node 18+, no dependencies)
 npm test         # unit tests (node --test)
 ```
 
-The small server only exists because ES modules do not load from `file://` URLs. It has no
-dependencies and listens on localhost only.
+Any static server works too, for example `python3 -m http.server -d web 8100`. A server is
+needed only because ES modules do not load from `file://` URLs. `npm start` also runs the macOS
+wheel-base helper described below.
 
 ## Step 1: pedal check
 
@@ -40,13 +49,18 @@ next option is reading the pedals over WebHID, which delivers raw USB reports.
 If the pedals are plugged into a Thrustmaster base (T300RS, T150, T500) instead of USB, the
 base first shows up as a generic "Thrustmaster FFB Wheel" (`044f:b65d`) that reports only
 steering and the d-pad. Thrustmaster's Windows driver switches it to its full mode with a
-vendor USB request that browsers cannot send, so `npm start` does it on macOS: it builds
-`tools/tmwheel.c` (needs Xcode command line tools) and checks every 2 s for a base in generic
-mode. In full mode a T300RS reports as "Thrustmaster T300RS Racing wheel" (`044f:b66e`) with
+vendor USB request. Two ways to send it:
+
+- **In the browser (experimental)**: *Switch base to full mode* on the pedal check page sends it
+  over WebUSB (Chrome/Edge). Chrome does not let pages claim HID interfaces, so it falls back to a
+  device-addressed request; whether the base accepts that is not confirmed yet.
+- **Local helper (proven)**: `npm start` on macOS builds `tools/tmwheel.c` (needs Xcode command
+  line tools) and checks every 2 s for a base in generic mode. Once switched, the base stays in
+  full mode until it is unplugged, so the Pages site can be used after that. In full mode a T300RS reports as "Thrustmaster T300RS Racing wheel" (`044f:b66e`) with
 16-bit steering and the three pedals as 10-bit axes (Y, Rz, Slider).
 
 `web/hid.html` is a WebHID diagnostics page: parsed descriptor, live raw reports and decoded
-fields. *Send dump* writes `diagnostics/hid-dump.json`.
+fields. *Save dump* downloads `hid-dump.json`.
 
 ## Drills
 
@@ -78,7 +92,9 @@ https://claude.ai/artifact/UxPQ8UwVaNCw9ErjBYPogS
 ## Layout
 
 ```
-server.js              static server for web/
+.github/workflows/     tests + GitHub Pages deploy of web/
+server.js              local preview server + macOS wheel-base helper
+tools/tmwheel.c        macOS wheel-base mode switch (IOKit)
 web/index.html         pedal check page
 web/app.js             page wiring: assignment, calibration flow, rendering
 web/drills.html        drills page
@@ -92,5 +108,8 @@ web/lib/pedalInput.js  Gamepad API polling and update-rate measurement
 web/lib/calibration.js pure calibration math (tested)
 web/lib/settings.js    pedal settings in localStorage
 web/lib/traceView.js   scrolling canvas trace
+web/lib/wheelMode.js   wheel-base mode switch over WebUSB (tested)
+web/wheelSwitch.js     wheel-base card on the pedal check page
+web/hid.html           WebHID diagnostics
 test/                  node --test unit tests
 ```

@@ -4,6 +4,7 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>HID diagnostics</title>
+		<link rel="icon" href="data:," />
 		<link rel="stylesheet" href="style.css" />
 		<style>
 			pre { font: 12px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -22,13 +23,13 @@
 				<h2>Device</h2>
 				<p class="hint">
 					Click <strong>Connect</strong> and pick the Thrustmaster wheel. Then press each pedal slowly, one
-					at a time. Bytes that change are highlighted. <strong>Send dump</strong> saves everything for
-					analysis.
+					at a time. Bytes that change are highlighted. <strong>Save dump</strong> downloads everything
+					as a file for analysis.
 				</p>
 				<p id="no-hid" class="warn" hidden>This browser has no WebHID. Use Chrome.</p>
 				<button id="connect">Connect</button>
 				<button id="connect-any">Connect (any device)</button>
-				<button id="dump">Send dump</button>
+				<button id="dump">Save dump</button>
 				<span id="status"></span>
 			</section>
 			<section class="card"><h2>Descriptor</h2><pre id="desc">–</pre></section>

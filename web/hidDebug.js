@@ -1,7 +1,7 @@
 // WebHID diagnostics: shows what the wheel base actually reports, below the Gamepad API.
 // Lists the parsed report descriptor, live raw input reports (changed bytes highlighted),
-// each field decoded from the descriptor, and per-byte min/max seen. "Send dump" posts it all
-// to the local server, which writes diagnostics/hid-dump.json.
+// each field decoded from the descriptor, and per-byte min/max seen. "Save dump" downloads it
+// all as hid-dump.json.
 
 const $ = (id) => document.getElementById(id);
 const THRUSTMASTER = 0x044f;
@@ -157,8 +157,11 @@ async function sendDump() {
 		otherDevices: (await navigator.hid.getDevices()).map((d) => `${d.productName} ${hex(d.vendorId)}:${hex(d.productId)}`),
 		gamepads: Array.from(navigator.getGamepads()).filter(Boolean).map((p) => ({ id: p.id, mapping: p.mapping, axes: Array.from(p.axes), buttons: p.buttons.length })),
 	};
-	const res = await fetch('/api/hid-dump', { method: 'POST', body: JSON.stringify(dump, null, 1) });
-	$('status').textContent = res.ok ? 'Dump sent ✓' : `Dump failed: ${res.status}`;
+	const url = URL.createObjectURL(new Blob([JSON.stringify(dump, null, 1)], { type: 'application/json' }));
+	const a = Object.assign(document.createElement('a'), { href: url, download: 'hid-dump.json' });
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
+	$('status').textContent = 'Dump saved ✓';
 }
 
 /** WebHID descriptor objects are not JSON-serializable; copy their getters into plain data. */
