@@ -26,49 +26,31 @@ import {
 	GRID_MS as GRID,
 	mean,
 } from './scoring.js';
+import {
+	LEVELS,
+	TIERS,
+	between,
+	curve,
+	last,
+	levelOption,
+	line,
+	ms,
+	mulberry32,
+	pick,
+	pts,
+	repsOption,
+	round3,
+	releaseHidden,
+	isImportedChoice,
+	pickImported,
+	varietyOption,
+	tierOption,
+} from './drillKit.js';
+import { CORNER_DRILLS } from './cornerDrills.js';
+import { HEEL_TOE_DRILLS } from './heelToe.js';
 
-const STEP_MS = 20;
-
-/**
- * Accuracy tiers: the allowed error around the target, in percentage points of pedal
- * (±10 means a 30% target accepts 20–40%). Edit MARGINS to retune; tier 1 is the widest.
- */
-const MARGINS = [10, 7, 5, 3, 1];
-export const TIERS = Object.fromEntries(
-	MARGINS.map((margin, i) => [i + 1, { abs: margin / 100, rel: 0, label: `Tier ${i + 1} · ±${margin}%` }]),
-);
-
-export const LEVELS = {
-	1: 'Level 1 · live feedback',
-	2: 'Level 2 · bar hidden in the hard part',
-	3: 'Level 3 · blind, trace shown after',
-};
-
-/** Small seeded generator, so tests are repeatable. */
-export const mulberry32 = (seed) => () => {
-	seed |= 0;
-	seed = (seed + 0x6d2b79f5) | 0;
-	let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-	t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-	return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-
-const between = (rng, a, b) => a + (b - a) * rng();
-const pick = (rng, list) => list[Math.floor(rng() * list.length)];
-
-/** Appends a curve from the last point to `t1`, sampled every STEP_MS: v = f(x), x in 0..1. */
-const curve = (points, t1, f) => {
-	const [t0] = points[points.length - 1];
-	const steps = Math.max(1, Math.round((t1 - t0) / STEP_MS));
-	for (let i = 1; i <= steps; i++) points.push([t0 + ((t1 - t0) * i) / steps, f(i / steps)]);
-	return points;
-};
-const line = (points, t1, v1) => {
-	points.push([t1, v1]);
-	return points;
-};
-const last = (points) => points[points.length - 1];
-const round3 = (v) => Math.round(v * 1000) / 1000;
+export { LEVELS, TIERS, mulberry32 };
+export { importedChoices, setImported } from './drillKit.js';
 
 // ---- release shapes ------------------------------------------------------------------------
 
@@ -128,26 +110,6 @@ export const randomTarget = (rng, range = 'all') => {
 	return buckets[0][0];
 };
 
-// ---- options shared by drills ----------------------------------------------------------------
-
-const levelOption = {
-	key: 'level',
-	label: 'Feedback',
-	default: 1,
-	choices: Object.entries(LEVELS).map(([value, label]) => ({ value: Number(value), label })),
-};
-const tierOption = {
-	key: 'tier',
-	label: 'Accuracy',
-	default: 1,
-	choices: Object.entries(TIERS).map(([value, t]) => ({ value: Number(value), label: t.label })),
-};
-const repsOption = {
-	key: 'reps',
-	label: 'Reps',
-	default: 10,
-	choices: [5, 10, 20].map((value) => ({ value, label: `${value} reps` })),
-};
 const rangeOption = {
 	key: 'range',
 	label: 'Pressures',
@@ -165,16 +127,6 @@ const hitHidden = (rep, t, level, ctx) => {
 	if (level <= 1 || t < rep.onset) return false;
 	return level >= 3 || ctx.reachedBand;
 };
-
-/** Blind rule for release drills: level 2 hides your pedal in the tail (target under 30%), level 3 from onset. */
-const releaseHidden = (rep, t, level) => {
-	if (level <= 1 || t < rep.onset) return false;
-	if (level >= 3) return true;
-	return t >= rep.windows.release[0] && valueAt(rep.points, t) < 0.3;
-};
-
-const ms = (key, label, value) => ({ key, label, value, unit: 'ms' });
-const pts = (key, label, value) => ({ key, label, value: Number.isFinite(value) ? value * 100 : value, unit: 'pts' });
 
 // ---- A1 hit / A2 hold --------------------------------------------------------------------------
 
@@ -370,6 +322,38 @@ export const ZONES = {
 	aero: { label: 'Downforce car, slow corner', peak: 1.0, rise: 100, hold: 1000, holdEnd: 0.55, trail: 2400, shape: 'longtail' },
 };
 
+/** Lock line over a brake target: well above it early in the zone, 6 points over it at the end. */
+const lockLine = (target, onset, end) => {
+	const lock = [];
+	for (let t = onset; t <= end; t += 40) {
+		const progress = (t - onset) / (end - onset);
+		lock.push([t, round3(Math.min(1.05, valueAt(target, t) + 0.06 + 0.1 * (1 - progress)))]);
+	}
+	return lock;
+};
+
+/** A real braking zone (imported from telemetry) as a Brake trace rep. */
+const importedTraceRep = (zone, opts) => {
+	const onset = 1200;
+	const points = [[0, 0], ...zone.points.map(([t, v]) => [onset + t, v])];
+	const end = last(points)[0];
+	const peak = Math.max(...points.map(([, v]) => v));
+	const peakAt = points.findLastIndex(([, v]) => v >= 0.9 * peak);
+	const trailStart = points[Math.max(1, peakAt)][0];
+	line(points, end + 700, 0);
+	return {
+		duration: end + 900,
+		points,
+		lock: lockLine(points, onset, end),
+		abs: opts.abs !== 'noabs',
+		onset,
+		reveal: 0,
+		windows: { zone: [onset, end + 700], release: [trailStart, end + 700] },
+		label: zone.name,
+		tol: TIERS[opts.tier] ?? TIERS[1],
+	};
+};
+
 const trace = {
 	id: 'trace',
 	track: 'C',
@@ -401,6 +385,8 @@ const trace = {
 		repsOption,
 	],
 	makeRep(opts, rng) {
+		const real = isImportedChoice(opts.zone) ? pickImported(rng, 'brake', opts.zone) : null;
+		if (real) return importedTraceRep(real, opts);
 		const key = opts.zone === 'mixed' || !ZONES[opts.zone] ? pick(rng, Object.keys(ZONES)) : opts.zone;
 		const z = ZONES[key];
 		const k = between(rng, 0.9, 1.1);
@@ -422,11 +408,7 @@ const trace = {
 		const target = points.map(([t, v]) => [t, round3(v)]);
 		// Lock line: grip available for braking. It sits well above the target at the start of
 		// the zone and closes in as the car slows and turns in, down to 6 points over the target.
-		const lock = [];
-		for (let t = onset; t <= end; t += 40) {
-			const progress = (t - onset) / (end - onset);
-			lock.push([t, round3(Math.min(1.05, valueAt(target, t) + 0.06 + 0.1 * (1 - progress)))]);
-		}
+		const lock = lockLine(target, onset, end);
 		return {
 			duration: end + 900,
 			points: target,
@@ -470,130 +452,10 @@ const trace = {
 	},
 };
 
-// ---- D entry: brake and steering together ------------------------------------------------------
+export const DRILLS = [hit, hold, release, trace, ...CORNER_DRILLS, ...HEEL_TOE_DRILLS];
+// Every drill but the pressure drills (whose fixed pressures already repeat) can run a consistency set.
+for (const drill of DRILLS) if (drill.track !== 'A') drill.options.splice(drill.options.length - 1, 0, varietyOption);
 
-const ENTRY_TIMES = { short: [1200, 1700], medium: [1800, 2500], long: [2600, 3400] };
-const smooth = (x) => x * x * (3 - 2 * x);
-
-/**
- * Friction-circle entry: brake starts at the peak with a straight wheel, then as the angle θ
- * goes 0 → 90° the brake follows peak·cos θ and the steering sin θ, so combined grip use stays
- * at 100% all the way to the apex (no brake, full corner lock).
- */
-const entry = {
-	id: 'entry',
-	track: 'D',
-	name: 'Entry',
-	needsSteering: true,
-	blurb: 'Trade brake for steering: as the brake comes off, the wheel goes on, so you never coast into the corner.',
-	howTo: [
-		'Two lines: white is the brake target, the dashed cyan line is the steering target (100% = the corner lock you chose, e.g. 90° of wheel). Your brake is red, your steering solid cyan.',
-		'The cursor runs left to right. Brake hard in a straight line, then start turning in exactly as the brake starts to come off, and reach full lock as the brake reaches zero.',
-		'The circle on the right is the friction circle: up is brake, right is steering. Keep your dot on the arc: inside means unused grip, outside means a slide.',
-		'Score: brake and steering tracking, coasting (brake already off while you are still turning in), timing of steering against brake, and grip use.',
-	],
-	options: [
-		{
-			key: 'lockDeg',
-			label: 'Corner lock',
-			default: 90,
-			choices: [45, 90, 135, 180].map((value) => ({ value, label: `${value}° of wheel` })),
-		},
-		{
-			key: 'length',
-			label: 'Turn-in time',
-			default: 'medium',
-			choices: [
-				{ value: 'short', label: 'Short, 1.2–1.7 s' },
-				{ value: 'medium', label: 'Medium, 1.8–2.5 s' },
-				{ value: 'long', label: 'Long, 2.6–3.4 s' },
-			],
-		},
-		tierOption,
-		levelOption,
-		repsOption,
-	],
-	makeRep(opts, rng) {
-		const peak = Math.round(between(rng, 0.7, 1.0) * 100) / 100;
-		const [lo, hi] = ENTRY_TIMES[opts.length] ?? ENTRY_TIMES.medium;
-		const turnMs = Math.round(between(rng, lo, hi));
-		const onset = 1200;
-		const entryStart = onset + 120 + Math.round(between(rng, 500, 900));
-		const entryEnd = entryStart + turnMs;
-		const apexEnd = entryEnd + 600;
-		const points = [
-			[0, 0],
-			[onset, 0],
-			[onset + 120, peak],
-			[entryStart, peak],
-		];
-		curve(points, entryEnd, (x) => peak * Math.cos((Math.PI / 2) * smooth(x)));
-		line(points, apexEnd, 0);
-		const steerPoints = [
-			[0, 0],
-			[entryStart, 0],
-		];
-		curve(steerPoints, entryEnd, (x) => Math.sin((Math.PI / 2) * smooth(x)));
-		line(steerPoints, apexEnd + 300, 1);
-		return {
-			duration: apexEnd + 300,
-			points: points.map(([t, v]) => [t, round3(v)]),
-			steerPoints: steerPoints.map(([t, v]) => [t, round3(v)]),
-			peak,
-			lockDeg: opts.lockDeg,
-			onset,
-			reveal: 0,
-			windows: { entry: [entryStart, entryEnd], release: [entryStart, apexEnd], scored: [onset, apexEnd] },
-			label: `${Math.round(peak * 100)}% · ${opts.lockDeg}° · ${(turnMs / 1000).toFixed(1)} s`,
-			tol: TIERS[opts.tier] ?? TIERS[1],
-		};
-	},
-	hidden: releaseHidden,
-	score(rep, samples, steerSamples = []) {
-		const [s0, s1] = rep.windows.scored;
-		const [e0, e1] = rep.windows.entry;
-		const apexEnd = rep.windows.release[1];
-		const b = grid(samples, rep.points, s0, apexEnd);
-		const st = grid(steerSamples, rep.steerPoints, e0, apexEnd);
-		const brakeError = mean(b.map((p) => errorAt(rep.points, p.t, p.v)));
-		const steerError = mean(st.map((p) => errorAt(rep.steerPoints, p.t, p.v)));
-
-		// Coasting: brake already off while the wheel is still going in (under 90% of the lock you reached).
-		const eb = grid(samples, rep.points, e0, apexEnd);
-		const maxSteer = Math.max(0, ...st.map((p) => p.v));
-		const coasting = eb.filter((p, i) => p.v < 0.02 && st[i] && maxSteer > 0.1 && st[i].v < 0.9 * maxSteer).length * GRID;
-
-		// Timing: how much later (+) or earlier (−) than the target each input moved, and the difference.
-		const brakeShift = bestShift(samples, rep.points, e0, e1);
-		const steerShift = bestShift(steerSamples, rep.steerPoints, e0, e1);
-		const phase = steerShift - brakeShift;
-
-		// Grip use: brake (as a share of the peak) and steering combined, 1 = on the circle.
-		const usage = eb.slice(0, Math.round((e1 - e0) / GRID)).map((p, i) => Math.hypot(p.v / rep.peak, st[i]?.v ?? 0));
-		const gripError = mean(usage.map((u) => Math.abs(u - 1)));
-		const overLimit = usage.filter((u) => u > 1.15).length * GRID;
-
-		const score =
-			0.2 * ramp(brakeError, 0.02, 0.15) +
-			0.2 * ramp(steerError, 0.03, 0.2) +
-			0.2 * ramp(coasting, 30, 400) +
-			0.2 * ramp(Math.abs(phase), 40, 400) +
-			0.2 * ramp(gripError, 0.06, 0.4);
-		return {
-			score: Math.round(100 * score),
-			metrics: [
-				pts('brakeError', 'Brake error', brakeError),
-				pts('steerError', 'Steering error', steerError),
-				ms('coasting', 'Coasting', coasting),
-				ms('phase', 'Steering behind brake by', phase),
-				{ key: 'grip', label: 'Grip use', value: mean(usage) * 100, unit: '%' },
-				ms('overLimit', 'Over the limit', overLimit),
-			],
-		};
-	},
-};
-
-export const DRILLS = [hit, hold, release, trace, entry];
 export const drillById = (id) => DRILLS.find((d) => d.id === id);
 export const defaultOptions = (drill) => Object.fromEntries(drill.options.map((o) => [o.key, o.default]));
 

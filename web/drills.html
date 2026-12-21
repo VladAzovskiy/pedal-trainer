@@ -18,11 +18,12 @@
 		</header>
 
 		<p id="no-brake" class="banner warn" hidden>
-			No brake pedal assigned yet. Open the <a href="index.html">pedal check</a>, assign and calibrate the
-			brake, then come back. (Add <code>?sim</code> to this page's address to try the drills with the mouse.)
+			No pedals assigned yet. Open the <a href="index.html">pedal check</a>, assign and calibrate the
+			pedals, then come back. (Add <code>?sim</code> to this page's address to try the drills with the mouse.)
 		</p>
 		<p id="sim-note" class="banner" hidden>
-			Mouse mode: hold the mouse button on the chart and move up and down to press the brake.
+			Mouse mode: hold the mouse button on the chart and move up and down to press the drill's main pedal.
+			Keyboard: hold A for 60% throttle, S for the clutch, J / L to steer, Space to shift.
 		</p>
 
 		<div id="wheel-cal" class="banner wheel-cal" hidden>
@@ -33,8 +34,17 @@
 			</div>
 		</div>
 
+		<div class="tabs drills-main">
+			<button id="tab-drills" class="tab active">Drills</button>
+			<button id="tab-progress" class="tab">Progress</button>
+		</div>
+
 		<section id="menu" class="drills-main">
 			<div id="drill-list" class="drill-list"></div>
+		</section>
+
+		<section id="progress" class="drills-main" hidden>
+			<div id="progress-list" class="drill-list"></div>
 		</section>
 
 		<section id="run" class="drills-main" hidden>
@@ -63,14 +73,19 @@
 					<div id="res-sub" class="hint small"></div>
 				</div>
 				<div class="run-actions">
+					<button id="res-next" class="primary" hidden>Next</button>
 					<button id="res-again">Again</button>
 					<button id="res-back">All drills</button>
 				</div>
 			</div>
 			<div class="res-grid">
-				<div class="big-score"><span id="res-score"></span><small>average score</small></div>
+				<div class="big-score">
+					<span id="res-score"></span><small>average score</small><small id="res-spread"></small>
+				</div>
 				<div id="res-metrics" class="metrics"></div>
 			</div>
+			<p id="res-hint" class="banner" hidden></p>
+			<div id="res-routine" class="card" hidden></div>
 			<div class="run-row run-row-top">
 				<canvas id="res-circle" class="circle-canvas" hidden></canvas>
 				<canvas id="res-canvas" class="drill-canvas"></canvas>
