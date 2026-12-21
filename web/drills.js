@@ -322,10 +322,15 @@ const renderRoutineBar = () => {
 const importCard = () => {
 	const traces = loadImported();
 	const file = el('input', { type: 'file', accept: '.csv,.tsv,.txt', multiple: true, hidden: true });
-	const pickBtn = el('button', { textContent: 'Import telemetry (CSV)' });
+	const folder = el('input', { type: 'file', multiple: true, hidden: true });
+	folder.webkitdirectory = true;
+	const pickBtn = el('button', { textContent: 'Import CSV' });
 	pickBtn.addEventListener('click', () => file.click());
-	file.addEventListener('change', async () => {
-		const { added, errors } = await importTraceFiles([...file.files]);
+	const folderBtn = el('button', { textContent: 'Import racingTools recording' });
+	folderBtn.addEventListener('click', () => folder.click());
+	const onPick = async (input) => {
+		$('import-status').textContent = 'Reading…';
+		const { added, errors } = await importTraceFiles([...input.files]);
 		setImported(loadImported());
 		renderMenu();
 		const msg = [
@@ -334,8 +339,10 @@ const importCard = () => {
 		]
 			.filter(Boolean)
 			.join(' ');
-		$('import-status').textContent = msg;
-	});
+		$('import-status').textContent = msg || 'Nothing found to import.';
+	};
+	file.addEventListener('change', () => onPick(file));
+	folder.addEventListener('change', () => onPick(folder));
 	const list = el(
 		'ul',
 		{ className: 'import-list' },
@@ -357,13 +364,13 @@ const importCard = () => {
 		el('p', {
 			className: 'hint',
 			textContent:
-				'Import a telemetry CSV with a time column and brake and/or throttle columns. Every braking zone becomes a choice under Brake trace → Zone, every roll-on under Roll-on → Shape.',
+				'Pick a racingTools recording folder (session.json and frames.bin, in racingTools/recordings): the braking zones of its fastest lap are added. Or import a telemetry CSV with a time column and brake and/or throttle columns. Zones show up under Brake trace → Zone, roll-ons under Roll-on → Shape.',
 		}),
 		el('details', { className: 'howto' }, [
 			el('summary', { textContent: `Imported traces (${traces.length})` }),
 			traces.length ? list : el('p', { className: 'hint small', textContent: 'None yet.' }),
 		]),
-		el('div', { className: 'drill-actions' }, [pickBtn, file]),
+		el('div', { className: 'drill-actions' }, [folderBtn, pickBtn, file, folder]),
 		el('p', { id: 'import-status', className: 'hint small' }),
 	]);
 };
