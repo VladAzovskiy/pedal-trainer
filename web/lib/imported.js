@@ -1,7 +1,8 @@
 // Real pedal traces imported from telemetry: braking zones for the Brake trace drill and
 // throttle roll-ons for the Roll-on drill, cut out of a recording and kept in localStorage.
 //
-// Accepted: CSV (or tab / semicolon separated) with a time column and brake and/or throttle
+// Accepted: racingTools recordings (a recording folder: session.json + frames.bin; the zones of
+// its fastest lap are used), and CSV (or tab / semicolon separated) with a time column and brake and/or throttle
 // columns, as exported by most telemetry tools. Columns are found by name: time / t / ms /
 // timestamp, brake, throttle / gas / accel. Time in seconds or milliseconds and pedals as 0–1,
 // 0–100, 0–255 or 0–65535 are detected from the data.
@@ -113,14 +114,14 @@ export const brakeZones = (rows) => {
 	return zones.map((z) => ({ kind: 'brake', peak: z.peak, points: resample(rows, 'brake', z.start - 100, z.end + 100, 0.02) }));
 };
 
-/** Roll-ons: throttle from under 15% to 95%+ within 4 s. */
+/** Roll-ons: throttle from under 15% to 95%+ within 6 s. */
 export const rollOns = (rows) => {
 	const out = [];
 	let low = null;
 	for (const r of rows) {
 		if (r.throttle < 0.15) low = r.t;
 		else if (low !== null && r.throttle >= 0.95) {
-			if (r.t - low >= 300 && r.t - low <= 4000) out.push({ kind: 'throttle', points: resample(rows, 'throttle', low - 200, r.t + 400) });
+			if (r.t - low >= 300 && r.t - low <= 6000) out.push({ kind: 'throttle', points: resample(rows, 'throttle', low - 200, r.t + 400) });
 			low = null;
 		}
 	}
@@ -138,11 +139,112 @@ export const tracesFromRows = (rows, name) => {
 	];
 };
 
+// ---- racingTools recordings -----------------------------------------------------------------
+
+const HEADER_SIZE = 24;
+const TYPES = {
+	u8: [1, (v, o) => v.getUint8(o)],
+	i8: [1, (v, o) => v.getInt8(o)],
+	u16: [2, (v, o) => v.getUint16(o, true)],
+	i16: [2, (v, o) => v.getInt16(o, true)],
+	u32: [4, (v, o) => v.getUint32(o, true)],
+	f32: [4, (v, o) => v.getFloat32(o, true)],
+};
+
+/**
+ * Decodes a racingTools frames.bin (24-byte "RTLG" header, then fixed-stride little-endian
+ * records laid out by session.json's channel list) into rows { t, brake, throttle, lap, lapMs }.
+ */
+export const parseRacingTools = (manifest, buffer) => {
+	const view = new DataView(buffer);
+	const magic = String.fromCharCode(...new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength)));
+	if (magic !== 'RTLG') throw new Error('frames.bin is not a racingTools recording');
+	const stride = view.getUint16(6, true);
+	const fields = {};
+	let offset = 0;
+	for (const c of manifest.channels ?? []) {
+		const type = TYPES[c.type];
+		if (!type) throw new Error(`unknown channel type ${c.type}`);
+		fields[c.key] = { offset, read: type[1], scale: c.scale ?? 1 };
+		offset += type[0];
+	}
+	if (offset !== stride) throw new Error('session.json does not match frames.bin');
+	if (!fields.tRel || (!fields.brake && !fields.throttle)) throw new Error('the recording has no pedal channels');
+	const n = Math.floor((buffer.byteLength - HEADER_SIZE) / stride);
+	const get = (key, at) => (fields[key] ? fields[key].read(view, at + fields[key].offset) / fields[key].scale : null);
+	const rows = [];
+	for (let i = 0; i < n; i++) {
+		const at = HEADER_SIZE + i * stride;
+		rows.push({
+			t: get('tRel', at),
+			brake: get('brake', at),
+			throttle: get('throttle', at),
+			lap: fields.lapIndex ? get('lapIndex', at) : 0,
+			lapMs: fields.lapMs ? get('lapMs', at) : null,
+		});
+	}
+	return rows;
+};
+
+/** The rows of the fastest complete lap (a lap with a lap before and after it), or all rows. */
+export const fastestLap = (rows) => {
+	const laps = new Map();
+	for (const r of rows) {
+		const lap = laps.get(r.lap) ?? { from: r.t, to: r.t, ms: 0 };
+		lap.to = r.t;
+		lap.ms = Math.max(lap.ms, r.lapMs ?? 0);
+		laps.set(r.lap, lap);
+	}
+	const ids = [...laps.keys()].sort((a, b) => a - b);
+	const complete = ids.slice(1, -1).filter((id) => laps.get(id).ms > 20000);
+	if (!complete.length) return { rows, lap: null };
+	const best = complete.reduce((a, b) => (laps.get(b).ms < laps.get(a).ms ? b : a));
+	return { rows: rows.filter((r) => r.lap === best), lap: best, ms: laps.get(best).ms };
+};
+
+const lapTime = (ms) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`;
+
+/** A short name for a recording: source, track and date ("AC ks_brands_hatch / indy · Oct 29"). */
+const recordingName = (m) => {
+	const date = m.startedAt ? new Date(m.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+	return [m.source?.toUpperCase(), m.track, date].filter(Boolean).join(' ');
+};
+
+/** Traces from one racingTools recording: the zones and roll-ons of its fastest lap. */
+export const racingToolsTraces = (manifest, buffer) => {
+	const best = fastestLap(parseRacingTools(manifest, buffer));
+	const name = `${recordingName(manifest)}${best.lap === null ? '' : ` · lap ${lapTime(best.ms)}`}`;
+	return tracesFromRows(best.rows, name);
+};
+
+/** Groups picked files into recordings (session.json + frames.bin in the same folder). */
+const recordingsIn = (files) => {
+	const dirs = new Map();
+	for (const file of files) {
+		const path = file.webkitRelativePath || file.name;
+		const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+		const entry = dirs.get(dir) ?? {};
+		if (/session\.json$/.test(file.name)) entry.manifest = file;
+		if (/frames\.bin$/.test(file.name)) entry.frames = file;
+		dirs.set(dir, entry);
+	}
+	return [...dirs.entries()].filter(([, e]) => e.manifest && e.frames);
+};
+
 /** Reads files picked by the user and saves every trace found. Returns { added, errors }. */
 export const importTraceFiles = async (files) => {
 	const added = [];
 	const errors = [];
-	for (const file of files) {
+	for (const [dir, rec] of recordingsIn(files)) {
+		try {
+			const traces = racingToolsTraces(JSON.parse(await rec.manifest.text()), await rec.frames.arrayBuffer());
+			if (!traces.length) throw new Error('no braking zones or roll-ons found');
+			added.push(...traces);
+		} catch (e) {
+			errors.push(`${dir || 'recording'}: ${e.message}`);
+		}
+	}
+	for (const file of files.filter((f) => /\.(csv|tsv|txt)$/i.test(f.name))) {
 		try {
 			const rows = parseCsv(await file.text());
 			const traces = tracesFromRows(rows, file.name.replace(/\.[^.]+$/, ''));

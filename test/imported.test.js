@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { brakeZones, parseCsv, rollOns, tracesFromRows } from '../web/lib/imported.js';
+import { brakeZones, fastestLap, parseCsv, parseRacingTools, racingToolsTraces, rollOns, tracesFromRows } from '../web/lib/imported.js';
 import { defaultOptions, drillById, mulberry32, setImported } from '../web/lib/drills.js';
 import { levelUpHint, streak } from '../web/lib/routine.js';
 import { follow } from './drivers.js';
@@ -69,4 +69,51 @@ test('level-up hint after three sets at 85+, and the practice streak', () => {
 	assert.match(levelUpHint({}, { level: 3, tier: 2 }, sets([90, 88, 86]).map((s) => ({ ...s, opts: { level: 3, tier: 2 } }))), /tier 3/);
 	const day = (n) => new Date(2026, 11, 21 - n, 12).toISOString();
 	assert.equal(streak([{ date: day(0) }, { date: day(1) }, { date: day(3) }], new Date(2026, 11, 21, 18)), 2);
+});
+
+/** A racingTools recording in memory: 4 laps of 10 s at 60 Hz, lap 2 the fastest. */
+const recording = () => {
+	const channels = [
+		{ key: 'tRel', type: 'u32', scale: 1 },
+		{ key: 'lapIndex', type: 'u16', scale: 1 },
+		{ key: 'lapMs', type: 'u32', scale: 1 },
+		{ key: 'throttle', type: 'u16', scale: 65535 },
+		{ key: 'brake', type: 'u16', scale: 65535 },
+		{ key: 'steer', type: 'i16', scale: 32767 },
+	];
+	const stride = 16;
+	const rows = parseCsv(lapCsv());
+	const laps = [0, 1, 2, 3];
+	const lapLen = [25000, 30000, 26000, 12000];
+	const n = rows.length * 2;
+	const buf = new ArrayBuffer(24 + n * stride);
+	const v = new DataView(buf);
+	'RTLG'.split('').forEach((c, i) => v.setUint8(i, c.charCodeAt(0)));
+	v.setUint16(4, 1, true);
+	v.setUint16(6, stride, true);
+	for (let i = 0; i < n; i++) {
+		const r = rows[i % rows.length];
+		const lap = laps[Math.floor((i / n) * 4)];
+		const at = 24 + i * stride;
+		v.setUint32(at, Math.round((i * 1000) / 60), true);
+		v.setUint16(at + 4, lap, true);
+		v.setUint32(at + 6, Math.min(lapLen[lap], Math.round(((i % (n / 4)) * 1000) / 60) + lapLen[lap] - 10000), true);
+		v.setUint16(at + 10, Math.round(r.throttle * 65535), true);
+		v.setUint16(at + 12, Math.round(r.brake * 65535), true);
+		v.setInt16(at + 14, 0, true);
+	}
+	return { manifest: { source: 'ac', track: 'test', startedAt: Date.UTC(2026, 9, 29), frameBytes: stride, channels }, buffer: buf };
+};
+
+test('racingTools recordings: frames.bin decodes, and the fastest lap is used', () => {
+	const { manifest, buffer } = recording();
+	const rows = parseRacingTools(manifest, buffer);
+	assert.equal(rows.length, 2400);
+	assert.ok(Math.max(...rows.map((r) => r.brake)) > 0.9);
+	const best = fastestLap(rows);
+	assert.equal(best.lap, 2);
+	const traces = racingToolsTraces(manifest, buffer);
+	assert.ok(traces.length >= 1);
+	assert.match(traces[0].name, /^AC test .* · lap 0:25\.98\d · zone 1/);
+	assert.throws(() => parseRacingTools({ ...manifest, channels: manifest.channels.slice(1) }, buffer), /does not match/);
 });

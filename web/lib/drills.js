@@ -362,7 +362,7 @@ const trace = {
 	howTo: [
 		'Like Release: the cursor runs left to right, follow the white line from the spike to zero.',
 		'The dashed orange line is where the wheels would lock. Without ABS, 0.1 s over it fails the rep.',
-		'Score: tracking, time to reach the peak, trail-zone error, releasing on time and staying under the lock line.',
+		'Score: tracking, reaching the peak as fast as the target does, trail-zone error, releasing on time and staying under the lock line.',
 	],
 	options: [
 		{
@@ -427,6 +427,10 @@ const trace = {
 		const r = releaseMetrics(samples, rep.points, z0, z1);
 		const tail = releaseMetrics(samples, rep.points, ...rep.windows.release);
 		const peakMs = timeToPeak(samples, rep.points, z0, z1);
+		// Measured against the target's own build-up, so a real zone that squeezes up to its peak
+		// is not marked late for copying it.
+		const targetPeak = timeToPeak(rep.points.map(([t, v]) => ({ t, v })), rep.points, z0, z1) ?? 0;
+		const peakLate = peakMs === null ? null : Math.max(0, peakMs - targetPeak);
 		const overLock = rep.lock ? timeAbove(samples, rep.lock, rep.lock[0][0], last(rep.lock)[0]) : 0;
 		const locked = !rep.abs && overLock >= 100;
 		// Staying under the lock line and a small tail error mean nothing if the zone was never braked.
@@ -434,7 +438,7 @@ const trace = {
 		const tracking = ramp(r.trackError, 0.02, 0.15);
 		const score =
 			0.3 * tracking +
-			0.15 * ramp(peakMs, 200, 600) +
+			0.15 * ramp(peakLate, 80, 450) +
 			0.25 * braked * ramp(tail.tailError, 0.008, 0.06) +
 			0.15 * ramp(Math.abs(tail.early), 50, 400) +
 			0.15 * tracking * ramp(overLock, 0, 400);
@@ -442,7 +446,7 @@ const trace = {
 			score: locked ? 0 : Math.round(100 * score),
 			locked,
 			metrics: [
-				ms('peakTime', 'Time to peak', peakMs),
+				ms('peakLate', 'Reached the peak late by', peakLate),
 				pts('trackError', 'Tracking error', r.trackError),
 				pts('tailError', 'Tail error (<15%)', tail.tailError),
 				ms('early', 'Released early by', tail.early),

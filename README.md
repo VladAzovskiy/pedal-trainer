@@ -105,7 +105,9 @@ with their spread, plus a practice streak. The *Daily routine* card runs the dri
 or wheel are not set up. After three sets in a row at 85+ on one setting, the results suggest the
 next feedback level, then the next accuracy tier.
 
-*Real traces* imports a telemetry CSV (time column plus brake and/or throttle; seconds or ms;
+*Real traces* imports racingTools recordings: pick a recording folder (`racingTools/recordings/<id>`,
+with `session.json` and `frames.bin`) and the braking zones and roll-ons of its fastest complete
+lap are added (the whole session when it has no lap data, as with GT7). It also imports a telemetry CSV (time column plus brake and/or throttle; seconds or ms;
 0–1, 0–100, 0–255 or 0–65535 detected) and cuts it into braking zones (Brake trace → Zone) and
 roll-ons (Roll-on → Shape), kept in the browser.
 
@@ -115,8 +117,7 @@ J / L steer, Space shifts.
 The entry drill asks for a one-time wheel calibration (straight, then a quarter turn right),
 stored in the browser. Left and right turns both count.
 
-Next: importing racingTools recordings directly, and real traces for the entry and corner
-drills. The full plan:
+Next: real traces (with steering) for the entry and corner drills. The full plan:
 https://claude.ai/artifact/UxPQ8UwVaNCw9ErjBYPogS
 
 ## Layout
@@ -136,7 +137,7 @@ web/lib/cornerDrills.js D entry, E exit, roll-on and full corner (tested)
 web/lib/heelToe.js     F blip and heel and toe (tested)
 web/lib/engine.js      engine and gearbox model for heel and toe (tested)
 web/lib/routine.js     daily routine steps, level-up hints, streak (tested)
-web/lib/imported.js    telemetry CSV import into braking zones and roll-ons (tested)
+web/lib/imported.js    racingTools / CSV import into braking zones and roll-ons (tested)
 web/lib/scoring.js     pure scoring metrics (tested)
 web/lib/drillView.js   rep chart, pedal bar, friction circle, rev counter
 web/lib/history.js     finished sets in localStorage
