@@ -74,6 +74,11 @@ fields. *Save dump* downloads `hid-dump.json`.
 | B | Release | tracking error, tail error under 15%, how early you let go, time held in the tail |
 | C | Brake trace | time to peak, tracking, tail, early release, time over the lock line (no-ABS: crossing it fails the rep) |
 | D | Entry | brake and steering tracking, coasting (brake off while still turning in), steering timing against the brake, grip use on the friction circle |
+| E | Exit | throttle and steering tracking, wheelspin over the traction limit (from your own steering), full throttle on time, grip use |
+| E | Roll-on | throttle only: tracking, wheelspin, full throttle on time, lifts on the way up |
+| E | Full corner | entry and exit back to back: half the entry score, half the exit score |
+| F | Blip | how far the brake moves during throttle blips, brake error, blips done |
+| F | Heel and toe | rev match when the drive reconnects, shift delay after the cue, brake tracking and stability; H-pattern (clutch) or paddles (blip only) |
 
 Feedback levels: 1 shows your pedal live; 2 hides it in the hard part (after you reach the band,
 or once the release target drops under 30%); 3 is blind and shows the trace only afterwards.
@@ -82,11 +87,36 @@ The chart is linear (0–100%), with the current target as a big number above it
 `drills.html?sim` drives the brake with the mouse (hold the button on the chart), for trying the
 drills without pedals.
 
+Exit drills have TC on (wheelspin costs points) and TC off (a tighter limit, 0.15 s of wheelspin
+fails the rep). The traction limit is the rest of the friction circle, `sqrt(1 − steering²)`, plus
+the TC margin, computed from your actual steering.
+
+Heel and toe uses a small engine model (`web/lib/engine.js`): the car's speed follows the braking
+curve, a downshift cue appears when the lower gear would turn under 6900 rpm, and the engine
+free-revs on the throttle while the clutch is in (H-pattern) or while you blip (paddles). The
+mismatch is measured when the clutch bites (under 35%) or when the paddle is pulled. Any button
+press on any controller counts as a downshift (Space, ↓ or Q on the keyboard too). The throttle,
+and the clutch for H-pattern, must be assigned on the pedal check page.
+
+Every drill but Hit and Hold has a *Variety* option: *Same rep every time* runs a consistency set,
+and every set shows the spread of rep scores. The *Progress* tab charts each drill's set scores
+with their spread, plus a practice streak. The *Daily routine* card runs the drills back to back
+(5–8 reps each, about 10–15 minutes) with each drill's last settings, skipping drills whose pedals
+or wheel are not set up. After three sets in a row at 85+ on one setting, the results suggest the
+next feedback level, then the next accuracy tier.
+
+*Real traces* imports a telemetry CSV (time column plus brake and/or throttle; seconds or ms;
+0–1, 0–100, 0–255 or 0–65535 detected) and cuts it into braking zones (Brake trace → Zone) and
+roll-ons (Roll-on → Shape), kept in the browser.
+
+In `?sim` mode the mouse drives the drill's main pedal; hold A for 60% throttle, S for the clutch,
+J / L steer, Space shifts.
+
 The entry drill asks for a one-time wheel calibration (straight, then a quarter turn right),
 stored in the browser. Left and right turns both count.
 
-Next: E exit and full corner, progress history and daily routine,
-F heel and toe, importing real traces. The full plan:
+Next: importing racingTools recordings directly, and real traces for the entry and corner
+drills. The full plan:
 https://claude.ai/artifact/UxPQ8UwVaNCw9ErjBYPogS
 
 ## Layout
@@ -99,9 +129,16 @@ web/index.html         pedal check page
 web/app.js             page wiring: assignment, calibration flow, rendering
 web/drills.html        drills page
 web/drills.js          drill runner: menu, rep loop, results
-web/lib/drills.js      drill catalog: rep targets and scoring (tested)
+web/progress.js        progress tab: score charts per drill
+web/lib/drills.js      drill catalog A–C, and the full list (tested)
+web/lib/drillKit.js    shared tiers, options, trace builders, imported-trace registry
+web/lib/cornerDrills.js D entry, E exit, roll-on and full corner (tested)
+web/lib/heelToe.js     F blip and heel and toe (tested)
+web/lib/engine.js      engine and gearbox model for heel and toe (tested)
+web/lib/routine.js     daily routine steps, level-up hints, streak (tested)
+web/lib/imported.js    telemetry CSV import into braking zones and roll-ons (tested)
 web/lib/scoring.js     pure scoring metrics (tested)
-web/lib/drillView.js   rep chart and pedal bar
+web/lib/drillView.js   rep chart, pedal bar, friction circle, rev counter
 web/lib/history.js     finished sets in localStorage
 web/lib/steering.js    wheel calibration and steering angle
 web/lib/pedalInput.js  Gamepad API polling and update-rate measurement

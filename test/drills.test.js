@@ -3,19 +3,9 @@ import assert from 'node:assert/strict';
 
 import { bestShift, grid, holdMetrics, releaseMetrics, sampleAt, stepMetrics, timeAbove, timeToPeak, valueAt } from '../web/lib/scoring.js';
 import { DRILLS, defaultOptions, drillById, mulberry32, randomTarget } from '../web/lib/drills.js';
+import { follow, perfectInputs } from './drivers.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) < eps, `${actual} ≉ ${expected}`);
-
-/** A perfect driver: samples the target every 4 ms, optionally shifted in time and scaled. */
-const follow = (points, duration, { lag = 0, scale = 1, cutoffBelow = 0 } = {}) => {
-	const out = [];
-	for (let t = 0; t <= duration; t += 4) {
-		let v = valueAt(points, t - lag) * scale;
-		if (v < cutoffBelow) v = 0;
-		out.push({ t, v });
-	}
-	return out;
-};
 
 test('valueAt interpolates and clamps', () => {
 	const pts = [
@@ -133,8 +123,9 @@ for (const drill of DRILLS) {
 			// Hit drills are reactions (~150 ms); traces are shown ahead, so a good driver anticipates them.
 			const lag = rep.reveal >= rep.onset ? 150 : 60;
 			const steer = rep.steerPoints ? follow(rep.steerPoints, rep.duration, { lag }) : undefined;
-			const good = drill.score(rep, follow(rep.points, rep.duration, { lag }), steer);
-			const idle = drill.score(rep, [], rep.steerPoints ? [] : undefined);
+			const ch = perfectInputs(rep, lag);
+			const good = drill.score(rep, follow(rep.points, rep.duration, { lag }), steer, ch);
+			const idle = drill.score(rep, [], rep.steerPoints ? [] : undefined, {});
 			assert.ok(good.score >= 70, `${drill.id} good ${good.score} ${JSON.stringify(good.metrics)}`);
 			assert.ok(idle.score <= 35, `${drill.id} idle ${idle.score}`);
 			assert.ok(good.metrics.length >= 3);
